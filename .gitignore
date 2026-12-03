@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Credenciales de IBM Quantum (nunca subir tokens)
+.env
+*.token
+qiskit-ibm.json
+
+# LaTeX (se sube solo .tex y .pdf)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+build.log
+
+# Papers con derechos de autor (solo local)
+papers/*
+!papers/.gitkeep
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

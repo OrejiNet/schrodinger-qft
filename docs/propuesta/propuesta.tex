@@ -1,0 +1,130 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,top=1.4cm,bottom=1.4cm,left=1.6cm,right=1.6cm,columnsep=0.65cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{0.9ex}{0.3ex}
+\setlength{\parskip}{0pt}
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+\setlist{nosep,leftmargin=1.1em}
+\pagestyle{empty}
+
+\newcommand{\ket}[1]{\lvert #1\rangle}
+
+\begin{document}
+
+\twocolumn[{
+\begin{center}
+{\LARGE\bfseries Simulación cuántica de la ecuación de Schrödinger}\\[2pt]
+{\large Evolución de una partícula en una dimensión mediante el método\\ \textit{split-operator} y la transformada cuántica de Fourier}\\[6pt]
+{\normalsize Cristopher Angulo Ahumada \;$\cdot$\; Docente: Dr.\ Federico Holik}\\[1pt]
+{\small\itshape Curso Introducción a la Computación Cuántica, SADIO}\\
+{\small\itshape Propuesta de trabajo final — Diciembre 2026}
+\end{center}
+\vspace{-2pt}
+\begin{quote}\small
+\textbf{Resumen.} Simular la evolución de un sistema cuántico en un computador clásico exige guardar una cantidad de números que crece con la resolución de la malla. Un computador cuántico, en cambio, guarda una malla de $2^n$ puntos en solo $n$ qubits. En este trabajo se simula la ecuación de Schrödinger dependiente del tiempo para una partícula en 1D con el método \textit{split-operator}: se alterna la energía potencial, que es diagonal en posición, con la energía cinética, que es diagonal en momento, y se pasa de una base a la otra con la transformada cuántica de Fourier (QFT). El algoritmo se implementará en Qiskit con 3 a 6 qubits y se comparará con la solución clásica (FFT) en tres escenarios: simulador ideal, simulador con ruido y hardware real de IBM.
+\end{quote}
+\vspace{2pt}
+\hrule
+\vspace{8pt}
+}]
+
+\section{El problema}
+Una partícula cuántica en una dimensión se describe con una función de onda $\psi(x,t)$, donde $|\psi|^2$ es la probabilidad de encontrarla en $x$. Su evolución obedece la ecuación de Schrödinger, en unidades $\hbar=m=1$:
+\begin{equation}
+i\,\frac{\partial\psi}{\partial t} = -\frac{1}{2}\frac{\partial^2\psi}{\partial x^2} + V(x)\,\psi \equiv (T+V)\,\psi.
+\end{equation}
+Dado un estado inicial $\psi(x,0)$ (un paquete gaussiano), se busca $\psi(x,t)=e^{-iHt}\psi(x,0)$, con $H=T+V$. Al discretizar $x$ en $N=2^n$ puntos, un computador clásico debe guardar y actualizar $N$ amplitudes complejas, lo que se vuelve inviable con varias dimensiones o partículas: es el argumento original de Feynman para construir computadores cuánticos.
+
+\section{Solución propuesta}
+\textbf{Codificación.} Las $N$ amplitudes se guardan en el estado de $n$ qubits: $\ket{\psi}=\sum_{j=0}^{N-1}\psi(x_j)\,\ket{j}$. Con 6 qubits se representan 64 puntos.
+
+\textbf{Método \textit{split-operator}.} Como $T$ y $V$ no conmutan, el paso de tiempo se aproxima separándolos (fórmula de Trotter–Strang) [1,\,3]:
+\begin{equation}
+e^{-iH\Delta t}\approx e^{-iV\Delta t/2}\;\mathrm{QFT}^{\dagger}\,e^{-ik^2\Delta t/2}\,\mathrm{QFT}\;e^{-iV\Delta t/2},
+\end{equation}
+con un error de orden $\Delta t^3$ por paso. El potencial es diagonal en la base de posición, y la energía cinética, $k^2/2$, lo es en la de momento. La QFT es exactamente el cambio entre ambas bases, de modo que cada factor exponencial solo multiplica cada amplitud por una fase (Fig.~1).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,minimum height=0.55cm,inner sep=1.5pt,font=\scriptsize,fill=gray!8},
+  qft/.style={box,fill=blue!10},
+  >={Stealth[length=4pt]}, node distance=0.09cm]
+\node[inner sep=0pt] (in) {\scriptsize$\ket{\psi_t}$};
+\node[box,right=of in] (v1) {$e^{-iV\frac{\Delta t}{2}}$};
+\node[qft,right=of v1] (q) {QFT};
+\node[box,right=of q] (k) {$e^{-i\frac{k^2}{2}\Delta t}$};
+\node[qft,right=of k] (qi) {QFT$^\dagger$};
+\node[box,right=of qi] (v2) {$e^{-iV\frac{\Delta t}{2}}$};
+\node[right=of v2,inner sep=0pt] (out) {\scriptsize$\ket{\psi_{t+\Delta t}}$};
+\foreach \a/\b in {in/v1,v1/q,q/k,k/qi,qi/v2,v2/out} \draw[->] (\a) -- (\b);
+\end{tikzpicture}
+\caption{Un paso de tiempo en $n$ qubits. Los bloques grises son fases diagonales; se repite $t/\Delta t$ veces.}
+\end{figure}
+
+\textbf{Costo.} La QFT usa $\mathcal{O}(n^2)$ compuertas (la misma subrutina del algoritmo de Shor). Cuando $V$ es un polinomio de grado 2, como en el oscilador armónico, las fases diagonales también cuestan $\mathcal{O}(n^2)$ compuertas $R_Z$ y $R_{ZZ}$ [1]. Así, cada paso cuesta $\mathcal{O}(n^2)=\mathcal{O}(\log^2 N)$.
+
+\section{Comparación con el caso clásico}
+El método clásico equivalente (Fourier \textit{split-step}) aplica las mismas fases, pero con la FFT (Tabla~1).
+\begin{table}[h]
+\centering\small
+\caption{Recursos por paso de tiempo para una malla de $N=2^n$ puntos.}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Clásico (FFT)} & \textbf{Cuántico (QFT)}\\
+\midrule
+Memoria & $N$ complejos & $n=\log_2 N$ qubits\\
+Operaciones & $\mathcal{O}(N\log N)$ & $\mathcal{O}(\log^2 N)$ compuertas\\
+Lectura de $\psi$ & directa & estadística (\textit{shots})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent La ventaja cuántica está en guardar y evolucionar el estado, no en leerlo: al medir solo se obtienen muestras de $|\psi|^2$. Por eso el método es útil para cantidades globales, como la posición media $\langle x\rangle$ o la probabilidad de cruzar una barrera. Con 6 qubits o menos, el computador clásico sigue siendo más rápido: el objetivo es verificar que el algoritmo cuántico da la respuesta correcta y medir cuánto lo afecta el ruido del hardware actual.
+
+\section{Simulaciones planificadas}
+Casos de prueba, cada uno con solución de referencia:
+\begin{enumerate}[label=(\roman*)]
+\item \textbf{Partícula libre} ($V=0$): el paquete avanza y se ensancha; tiene solución analítica.
+\item \textbf{Oscilador armónico} ($V\propto x^2$): el paquete oscila como un péndulo [1,\,5].
+\item \textbf{Barrera o doble pozo} (opcional): efecto túnel [4].
+\end{enumerate}
+Cada caso se correrá con $n=3$ a $6$ qubits en (a) simulador ideal de vectores de estado, (b) simulación con mediciones finitas (\textit{shots}), (c) simulador con un modelo de ruido de un equipo IBM y (d) hardware real de IBM, si la profundidad del circuito lo permite. Se medirán:
+\begin{itemize}
+\item la fidelidad $F=|\langle\psi_{\text{QFT}}|\psi_{\text{FFT}}\rangle|^2$ y el error en $\langle x\rangle(t)$;
+\item la profundidad y el número de compuertas de dos qubits.
+\end{itemize}
+
+\section{Plan de trabajo}
+\textit{Semana 1 (hasta el 6 dic):} lectura y solución clásica con FFT. \textit{Semana 2 (7–13 dic):} circuitos en Qiskit, comparación y ruido. \textit{Semana 3 (14–19 dic):} redacción de la monografía (4–5 carillas) y entrega el \textbf{19 de diciembre}. El código estará disponible en un repositorio de GitHub.
+
+\section*{Referencias}
+\footnotesize
+\begin{enumerate}[label={[\arabic*]},leftmargin=1.6em]
+\item G.~Benenti y G.~Strini, \textit{Quantum simulation of the single-particle Schrödinger equation}, Am.\ J.\ Phys.\ \textbf{76}, 657 (2008). arXiv:0709.1704.
+\item C.~Zalka, \textit{Simulating quantum systems on a quantum computer}, Proc.\ R.\ Soc.\ A \textbf{454}, 313 (1998).
+\item I.~Kassal \textit{et al.}, \textit{Polynomial-time quantum algorithm for the simulation of chemical dynamics}, PNAS \textbf{105}, 18681 (2008).
+\item A.~T.~Sornborger, \textit{Quantum simulation of tunneling in small systems}, Sci.\ Rep.\ \textbf{2}, 597 (2012).
+\item P.~Mocz y A.~Szasz, \textit{Towards cosmological simulations of dark matter on quantum computers}, arXiv:2101.05821 (2021).
+\item M.~A.~Nielsen e I.~L.~Chuang, \textit{Quantum Computation and Quantum Information}, Cambridge Univ.\ Press (2010), caps.\ 4.7 y 5.
+\end{enumerate}
+
+\end{document}

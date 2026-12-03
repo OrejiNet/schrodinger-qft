@@ -1,0 +1,7 @@
+numpy
+scipy
+matplotlib
+jupyter
+qiskit>=2.1
+qiskit-aer
+qiskit-ibm-runtime
