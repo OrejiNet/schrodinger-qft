@@ -1,5 +1,7 @@
 # Simulación cuántica de la ecuación de Schrödinger
 
+![Paquete de onda atravesando una barrera por efecto túnel, simulado con el método split-operator](figures/fondo_proyecto.png)
+
 **Evolución de una partícula en 1D mediante el método *split-operator* y la transformada cuántica de Fourier (QFT)**
 
 Trabajo final del curso *Introducción a la Computación Cuántica* (SADIO, 2026).
@@ -38,6 +40,12 @@ La función de onda, discretizada en N = 2ⁿ puntos, se guarda en **n qubits**.
 Cada caso se corre con n = 3 a 6 qubits en: simulador ideal, simulador con *shots*, simulador con ruido de IBM y hardware real de IBM.
 
 **Métricas:** fidelidad |⟨ψ_QFT|ψ_FFT⟩|², error en ⟨x⟩(t), profundidad del circuito y número de compuertas de dos qubits.
+
+### Sobre la imagen
+
+La imagen de portada es física real, generada con [`src/fondo.py`](src/fondo.py). Un paquete de onda gaussiano choca contra una barrera de potencial y se evoluciona con el mismo método *split-operator*, usando la FFT clásica. Cada línea es |ψ(x, t)|² en un instante, y el tiempo avanza desde el fondo hacia el frente. Se ven las franjas de interferencia entre la onda incidente y la reflejada, y al frente la parte reflejada (izquierda) y la transmitida por efecto túnel (derecha). La línea del frente está muestreada en 64 puntos, la malla de 2⁶ que cabe en 6 qubits.
+
+Para generarla: `python src/fondo.py` (1920×1080) o `python src/fondo.py --4k` (3840×2160).
 
 ## Estructura
 
